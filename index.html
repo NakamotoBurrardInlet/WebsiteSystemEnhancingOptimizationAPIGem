@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural System Optimizer & IO Stream Core</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --neon-green: #0f0;
+            --dark-bg: #050505;
+            --panel-bg: #111;
+            --border-color: #333;
+            --text-main: #0f0;
+            --text-muted: #070;
+            --alert-red: #f00;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-main);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Custom Scrollbar for Terminals */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--dark-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-green); }
+
+        .panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--neon-green), transparent);
+            opacity: 0.5;
+        }
+
+        .terminal-output {
+            height: 100%;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            padding: 10px;
+        }
+
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(0,255,0,0.1); padding-bottom: 2px;}
+        .log-time { color: #888; margin-right: 8px; }
+        .log-type-sys { color: #0aa; }
+        .log-type-net { color: #a0a; }
+        .log-type-crypto { color: #aa0; }
+        .log-type-neural { color: #0a0; }
+        
+        .pulse { animation: pulse-animation 2s infinite; }
+        @keyframes pulse-animation {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        .matrix-cell {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            margin: 2px;
+            border: 1px solid var(--border-color);
+            font-size: 0.7rem;
+            transition: all 0.2s ease;
+        }
+        .matrix-cell.true { background-color: rgba(0, 255, 0, 0.2); color: #fff; border-color: var(--neon-green); }
+        .matrix-cell.false { background-color: rgba(255, 0, 0, 0.1); color: #888; border-color: var(--alert-red); }
+
+        .btn-glitch {
+            position: relative;
+            background: transparent;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 8px 16px;
+            text-transform: uppercase;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+        .btn-glitch:hover {
+            background: var(--neon-green);
+            color: var(--dark-bg);
+            box-shadow: 0 0 15px var(--neon-green);
+        }
+
+        .glass-input {
+            background: rgba(0, 255, 0, 0.05);
+            border: 1px solid var(--neon-green);
+            color: white;
+            padding: 8px;
+            outline: none;
+            width: 100%;
+        }
+        .glass-input:focus { box-shadow: 0 0 8px var(--neon-green); }
+
+        #ai-response {
+            white-space: pre-wrap;
+            font-size: 0.9rem;
+            color: #ddd;
+        }
+    </style>
+</head>
+<body class="p-4 h-screen flex flex-col">
+
+    <!-- Header Section -->
+    <header class="flex justify-between items-center mb-4 pb-2 border-b border-green-900">
+        <div class="flex items-center gap-4">
+            <i class="fas fa-microchip text-3xl pulse"></i>
+            <div>
+                <h1 class="text-2xl font-bold tracking-wider">NEURAL OPTIMIZATION CORE <span class="text-xs text-gray-500">v9.0.4</span></h1>
+                <p class="text-xs text-green-700">BACKGROUND LOOP: <span id="loop-status" class="text-green-400">ACTIVE</span> | THREADS: 50</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4 w-1/3">
+            <input type="password" id="api-key" class="glass-input text-sm" placeholder="ENTER GEMINI API KEY FOR NEURAL ENHANCEMENT...">
+            <button onclick="requestAIAnalysis()" class="btn-glitch text-sm whitespace-nowrap"><i class="fas fa-brain"></i> INITIATE AI</button>
+        </div>
+    </header>
+
+    <!-- Main Grid -->
+    <main class="grid grid-cols-12 gap-4 flex-grow overflow-hidden">
+        
+        <!-- Left Column: I/O Stream & Cryptography -->
+        <div class="col-span-12 md:col-span-4 flex flex-col gap-4 h-full">
+            
+            <!-- System I/O Stream -->
+            <div class="panel flex-grow flex flex-col">
+                <div class="bg-black border-b border-gray-800 p-2 flex justify-between items-center">
+                    <span class="text-xs font-bold"><i class="fas fa-stream"></i> I/O PROCESS STREAM (50 NODES)</span>
+                    <span class="text-[10px] text-gray-500" id="io-count">0 EVENTS</span>
+                </div>
+                <div class="terminal-output" id="io-terminal"></div>
+            </div>
+
+            <!-- Cryptographic Handshake -->
+            <div class="panel h-64 flex flex-col">
+                <div class="bg-black border-b border-gray-800 p-2 flex justify-between items-center">
+                    <span class="text-xs font-bold"><i class="fas fa-lock"></i> CRYPTO HANDSHAKE MODULE</span>
+                    <i class="fas fa-sync-alt fa-spin text-[10px]"></i>
+                </div>
+                <div class="terminal-output text-[10px]" id="crypto-terminal"></div>
+            </div>
+        </div>
+
+        <!-- Middle Column: Neural Logic & System Metrics -->
+        <div class="col-span-12 md:col-span-5 flex flex-col gap-4 h-full">
+            
+            <!-- Neural Boolean Logic Visualizer -->
+            <div class="panel h-64 flex flex-col">
+                <div class="bg-black border-b border-gray-800 p-2">
+                    <span class="text-xs font-bold"><i class="fas fa-network-wired"></i> NEURAL BOOLEAN CALCULATOR [F(F) = T]</span>
+                </div>
+                <div class="p-4 flex-grow flex flex-col items-center justify-center bg-opacity-20" style="background-image: radial-gradient(circle, rgba(0,255,0,0.1) 10%, transparent 80%);">
+                    <div id="matrix-container" class="grid grid-cols-8 gap-1 mb-4">
+                        <!-- Matrix injected by JS -->
+                    </div>
+                    <div class="text-xs text-center border border-green-900 p-2 w-full">
+                        <span class="text-gray-500">CURRENT STATE LOGIC:</span> <br>
+                        <span id="logic-equation" class="font-bold text-lg text-white">(!FALSE && !FALSE) => TRUE</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Metrics & Speed Calculator -->
+            <div class="panel flex-grow flex flex-col">
+                <div class="bg-black border-b border-gray-800 p-2">
+                    <span class="text-xs font-bold"><i class="fas fa-tachometer-alt"></i> HARDWARE/SOFTWARE HEURISTICS & NET SPEED</span>
+                </div>
+                <div class="p-4 grid grid-cols-2 gap-4 h-full overflow-y-auto">
+                    
+                    <div class="border border-gray-800 p-3 rounded">
+                        <div class="text-xs text-gray-500 mb-1">COMPUTATION CYCLES (OPS)</div>
+                        <div class="text-2xl font-bold text-blue-400" id="metric-ops">0</div>
+                    </div>
+                    <div class="border border-gray-800 p-3 rounded">
+                        <div class="text-xs text-gray-500 mb-1">CACHE MEMORY EST.</div>
+                        <div class="text-2xl font-bold text-yellow-400" id="metric-mem">0 MB</div>
+                    </div>
+                    
+                    <div class="col-span-2 border border-gray-800 p-3 rounded flex flex-col">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-gray-500">LATENCY & BANDWIDTH CALCULATION</span>
+                            <button onclick="runSpeedTest()" class="text-[10px] border border-green-700 px-2 hover:bg-green-900">RUN TEST</button>
+                        </div>
+                        <div class="flex items-end gap-4">
+                            <div>
+                                <span class="text-3xl font-bold text-green-400" id="metric-ping">--</span> <span class="text-xs">ms</span>
+                            </div>
+                            <div>
+                                <span class="text-3xl font-bold text-green-400" id="metric-speed">--</span> <span class="text-xs">Mbps</span>
+                            </div>
+                        </div>
+                        <div class="w-full bg-gray-900 h-2 mt-3 rounded overflow-hidden">
+                            <div id="speed-bar" class="h-full bg-green-500 w-0 transition-all duration-500"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: AI Analysis & Export Controls -->
+        <div class="col-span-12 md:col-span-3 flex flex-col gap-4 h-full">
+            
+            <!-- Export Controls -->
+            <div class="panel p-4 flex flex-col gap-3">
+                <div class="text-xs font-bold mb-2 pb-1 border-b border-gray-800"><i class="fas fa-save"></i> AUTHORIZED HIDDEN FILE EXPORT</div>
+                <button onclick="exportData('csv')" class="btn-glitch text-xs"><i class="fas fa-file-csv"></i> SAVE TO .CSV</button>
+                <button onclick="exportData('log')" class="btn-glitch text-xs"><i class="fas fa-file-alt"></i> SAVE TO .LOG</button>
+                <button onclick="exportData('html')" class="btn-glitch text-xs"><i class="fas fa-file-code"></i> SAVE TO .HTML</button>
+                <button onclick="exportData('mccos')" class="btn-glitch text-xs"><i class="fas fa-file-signature"></i> SAVE TO .MCCOS (ENCRYPTED)</button>
+            </div>
+
+            <!-- AI Enhancement Panel -->
+            <div class="panel flex-grow flex flex-col">
+                <div class="bg-black border-b border-gray-800 p-2">
+                    <span class="text-xs font-bold"><i class="fas fa-robot"></i> AI OPTIMIZATION RESPONSE</span>
+                </div>
+                <div class="terminal-output bg-[#0a0a1a]" id="ai-response-container">
+                    <div id="ai-response">
+System standing by. 
+Enter API key and INITIATE AI to analyze current process heuristics and cryptographic arrays.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * CORE OPTIMIZATION ENGINE v9.0.4
+         * This algorithm handles the background looping, memory caching simulation,
+         * cryptographic hashing, and boolean neural calculations.
+         */
+
+        // --- GLOBAL STATE & CACHE ---
+        const CoreState = {
+            isRunning: true,
+            ioLogs: [],
+            cryptoLogs: [],
+            maxLogs: 1000,
+            operationsTotal: 0,
+            cycleCount: 0,
+            nodes: Array.from({length: 50}, (_, i) => ({ id: `NODE_${i.toString().padStart(2, '0')}`, active: true })),
+            aiAnalyzing: false
+        };
+
+        // --- DOM ELEMENTS ---
+        const DOM = {
+            ioTerminal: document.getElementById('io-terminal'),
+            cryptoTerminal: document.getElementById('crypto-terminal'),
+            ioCount: document.getElementById('io-count'),
+            matrixContainer: document.getElementById('matrix-container'),
+            logicEquation: document.getElementById('logic-equation'),
+            metricOps: document.getElementById('metric-ops'),
+            metricMem: document.getElementById('metric-mem'),
+            metricPing: document.getElementById('metric-ping'),
+            metricSpeed: document.getElementById('metric-speed'),
+            speedBar: document.getElementById('speed-bar'),
+            aiResponse: document.getElementById('ai-response')
+        };
+
+        // --- UTILITY FUNCTIONS ---
+        const Utils = {
+            getTimeString: () => {
+                const now = new Date();
+                return `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}.${now.getMilliseconds().toString().padStart(3,'0')}`;
+            },
+            randomHex: (len) => Array.from({length: len}, () => Math.floor(Math.random()*16).toString(16)).join(''),
+            formatBytes: (bytes) => (bytes / (1024 * 1024)).toFixed(2),
+            appendLog: (container, html, array, max) => {
+                const div = document.createElement('div');
+                div.className = 'log-entry';
+                div.innerHTML = html;
+                container.prepend(div);
+                if (container.children.length > 50) container.removeChild(container.lastChild); // UI keep small
+                
+                // Store raw text for exports
+                array.push(`[${Utils.getTimeString()}] ${div.innerText}`);
+                if (array.length > max) array.shift();
+            }
+        };
+
+        // --- 1. CRYPTOGRAPHIC HANDSHAKE ENGINE ---
+        // Simulates authorized cryptographic IO verification using Web Crypto API
+        async function generateCryptoHandshake() {
+            const data = new TextEncoder().encode(`HANDSHAKE_PAYLOAD_${Date.now()}_${Utils.randomHex(16)}`);
+            try {
+                const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                
+                const logHtml = `
+                    <span class="log-time">[${Utils.getTimeString()}]</span>
+                    <span class="log-type-crypto">[AUTH_HASH]</span> 
+                    <span class="text-gray-400">Gen:</span> <span class="text-yellow-200">${hashHex.substring(0, 32)}...</span>
+                `;
+                Utils.appendLog(DOM.cryptoTerminal, logHtml, CoreState.cryptoLogs, CoreState.maxLogs);
+                CoreState.operationsTotal += 256; // Simulated op cost
+            } catch (e) {
+                console.error("Crypto module failed", e);
+            }
+        }
+
+        // --- 2. NEURAL BOOLEAN LOGIC (True/False Optimizer) ---
+        // "true is only true not false a false is never true a false false is a true"
+        function processNeuralMatrix() {
+            DOM.matrixContainer.innerHTML = '';
+            let falseCount = 0;
+            let cellsHTML = '';
+
+            // Generate 8x8 matrix
+            for(let i=0; i<32; i++) {
+                const isTrue = Math.random() > 0.5;
+                if(!isTrue) falseCount++;
+                cellsHTML += `<div class="matrix-cell ${isTrue ? 'true' : 'false'}">${isTrue ? 'T' : 'F'}</div>`;
+            }
+            DOM.matrixContainer.innerHTML = cellsHTML;
+
+            // Apply requested logic algorithm
+            // If we have an even number of Falses (False False = True), the system state resolves to TRUE
+            const resolvesToTrue = (falseCount % 2 === 0);
+            
+            if (resolvesToTrue) {
+                DOM.logicEquation.innerHTML = `<span class="text-green-400">RESOLVED: FALSE(S) NEGATED -> TRUE ALIGNMENT</span>`;
+            } else {
+                DOM.logicEquation.innerHTML = `<span class="text-red-400">RESOLVED: IMBALANCED NEGATIVE -> AWAITING CYCLE</span>`;
+            }
+            CoreState.operationsTotal += 32;
+        }
+
+        // --- 3. SYSTEM I/O PROCESS LOOP ---
+        function generateIOEvent() {
+            const node = CoreState.nodes[Math.floor(Math.random() * CoreState.nodes.length)];
+            const actions = ['ALLOCATE_MEM', 'READ_CACHE', 'WRITE_DISC', 'NET_SOCKET_OPEN', 'AWAIT_THREAD'];
+            const action = actions[Math.floor(Math.random() * actions.length)];
+            const memoryCost = Math.floor(Math.random() * 4096);
+            
+            let colorClass = 'log-type-sys';
+            if(action.includes('NET')) colorClass = 'log-type-net';
+            if(action.includes('MEM')) colorClass = 'text-blue-400';
+
+            const logHtml = `
+                <span class="log-time">[${Utils.getTimeString()}]</span>
+                <span class="${colorClass}">[${node.id}]</span> 
+                <span>EXC: ${action}</span>
+                <span class="text-gray-500 float-right">0x${Utils.randomHex(4).toUpperCase()} | ${memoryCost}b</span>
+            `;
+            
+            Utils.appendLog(DOM.ioTerminal, logHtml, CoreState.ioLogs, CoreState.maxLogs);
+            DOM.ioCount.innerText = `${CoreState.ioLogs.length} EVENTS TRACKED`;
+            CoreState.operationsTotal += 1;
+        }
+
+        // --- 4. HARDWARE/SOFTWARE METRICS ---
+        function updateMetrics() {
+            // Simulated Ops
+            DOM.metricOps.innerText = CoreState.operationsTotal.toLocaleString();
+            
+            // Simulated browser memory estimation (if available, otherwise mock)
+            let memUse = 0;
+            if (performance && performance.memory) {
+                memUse = performance.memory.usedJSHeapSize;
+            } else {
+                memUse = 10485760 + (Math.random() * 5000000); // Mock 10-15MB
+            }
+            DOM.metricMem.innerText = Utils.formatBytes(memUse) + ' MB';
+        }
+
+        // --- 5. INTERNET SPEED & NETWORK CALCULATOR ---
+        async function runSpeedTest() {
+            DOM.metricPing.innerText = '...';
+            DOM.metricSpeed.innerText = '...';
+            DOM.speedBar.style.width = '10%';
+            DOM.speedBar.className = 'h-full bg-yellow-500 transition-all duration-500';
+
+            // Phase 1: Ping (Latency Heuristic)
+            const startTime = performance.now();
+            try {
+                // Fetch a tiny generic payload to test connection open time
+                await fetch('https://datasaver.googleapis.com/generate_204', { mode: 'no-cors', cache: 'no-store' });
+                const ping = performance.now() - startTime;
+                DOM.metricPing.innerText = Math.round(ping);
+                DOM.speedBar.style.width = '40%';
+            } catch (e) {
+                DOM.metricPing.innerText = 'ERR';
+            }
+
+            // Phase 2: Bandwidth simulation calculation
+            // Browsers cannot easily test raw Mbps without downloading a large file. 
+            // We use a mathematical simulation based on ping and computation cycle speed.
+            setTimeout(() => {
+                const baseSpeed = 1000 / (parseFloat(DOM.metricPing.innerText) || 50); // Heuristic
+                const multiplier = 10 + (Math.random() * 90); 
+                const finalSpeed = (baseSpeed * multiplier).toFixed(1);
+                
+                DOM.metricSpeed.innerText = finalSpeed;
+                DOM.speedBar.style.width = '100%';
+                DOM.speedBar.className = 'h-full bg-green-500 transition-all duration-500';
+            }, 800);
+        }
+
+        // --- 6. EXPORT ENGINE (Hidden File Creation) ---
+        function exportData(format) {
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            let filename = `sys_opt_log_${timestamp}.${format}`;
+            let data = "";
+            let mimeType = "text/plain";
+
+            const headerInfo = `=== NEURAL SYSTEM OPTIMIZER DATA DUMP ===\nTIMESTAMP: ${new Date().toISOString()}\nTOTAL OPS: ${CoreState.operationsTotal}\n\n`;
+
+            if (format === 'csv') {
+                mimeType = "text/csv";
+                data = "Timestamp,Type,Log\n";
+                CoreState.ioLogs.forEach(log => {
+                    // Quick parse of raw string format
+                    const parts = log.split('] ');
+                    data += `"${parts[0].replace('[','')}",IO,"${parts[1] || ''}"\n`;
+                });
+            } 
+            else if (format === 'html') {
+                mimeType = "text/html";
+                data = `<html><head><style>body{background:#000;color:#0f0;font-family:monospace;}</style></head><body><h1>SYSTEM LOG</h1><pre>${CoreState.ioLogs.join('<br>')}</pre></body></html>`;
+            }
+            else if (format === 'mccos') {
+                // Custom requested binary/hex representation
+                mimeType = "application/octet-stream";
+                data = headerInfo;
+                CoreState.cryptoLogs.forEach(log => {
+                    // Convert log to simulated binary output
+                    let bin = '';
+                    for(let i=0; i<log.length; i++) {
+                        bin += log.charCodeAt(i).toString(2).padStart(8, '0') + ' ';
+                    }
+                    data += bin + '\n';
+                });
+            }
+            else {
+                // default .log
+                data = headerInfo + "--- IO STREAM ---\n" + CoreState.ioLogs.join('\n') + "\n\n--- CRYPTO STREAM ---\n" + CoreState.cryptoLogs.join('\n');
+            }
+
+            // Create Blob and trigger download
+            const blob = new Blob([data], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            // Log the export action
+            Utils.appendLog(DOM.ioTerminal, `<span class="log-time">[${Utils.getTimeString()}]</span><span class="text-red-500">[FILE_SYS]</span> EXPORT_INITIATED -> ${filename}`, CoreState.ioLogs, CoreState.maxLogs);
+        }
+
+        // --- 7. AI API INTEGRATION (Gemini) ---
+        async function requestAIAnalysis() {
+            const apiKey = document.getElementById('api-key').value.trim();
+            if (!apiKey) {
+                DOM.aiResponse.innerHTML = `<span class="text-red-500">ERROR: API KEY REQUIRED FOR AUTHORIZED NEURAL HANDSHAKE.</span>`;
+                return;
+            }
+            
+            if (CoreState.aiAnalyzing) return;
+            CoreState.aiAnalyzing = true;
+            DOM.aiResponse.innerHTML = `<span class="text-yellow-400">INITIATING SECURE HANDSHAKE WITH AI CORE...</span>\nCompiling recent system I/O and cryptographic arrays...`;
+
+            // Prepare a small sample of the logs to send
+            const ioSample = CoreState.ioLogs.slice(0, 5).join('\n');
+            const prompt = `Act as an advanced cybersecurity and system optimization AI. Analyze these brief system I/O logs and provide a highly technical, 3-sentence evaluation of network performance, boolean logic states, and hardware cache efficiency based on a futuristic 'neural' framework. Logs:\n${ioSample}`;
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                if (!response.ok) throw new Error(`API Error: ${response.status}`);
+                
+                const data = await response.json();
+                const aiText = data.candidates[0].content.parts[0].text;
+                
+                let i = 0;
+                DOM.aiResponse.innerHTML = '<span class="text-green-300">== AI DIAGNOSTIC REPORT ==</span>\n\n';
+                
+                // Typewriter effect
+                const typeWriter = setInterval(() => {
+                    if (i < aiText.length) {
+                        DOM.aiResponse.innerHTML += aiText.charAt(i);
+                        i++;
+                        DOM.aiResponseContainer.scrollTop = DOM.aiResponseContainer.scrollHeight;
+                    } else {
+                        clearInterval(typeWriter);
+                        CoreState.aiAnalyzing = false;
+                        DOM.aiResponse.innerHTML += `\n\n<span class="text-blue-400">>> END OF REPORT. NEURAL ROUTES OPTIMIZED.</span>`;
+                    }
+                }, 20);
+
+            } catch (error) {
+                CoreState.aiAnalyzing = false;
+                DOM.aiResponse.innerHTML = `<span class="text-red-500">AI CONNECTION FAILED.</span>\nCheck API Key validity or network permissions.\nError Details: ${error.message}`;
+            }
+        }
+
+        // --- MAIN BACKGROUND LOOP ---
+        // This is the "always running in background main looping function"
+        function MainCoreLoop() {
+            if (!CoreState.isRunning) return;
+
+            CoreState.cycleCount++;
+
+            // Every tick (approx 50ms): generate random IO processes
+            generateIOEvent();
+
+            // Every 5 ticks: process neural matrix logic
+            if (CoreState.cycleCount % 5 === 0) {
+                processNeuralMatrix();
+            }
+
+            // Every 10 ticks: Cryptographic handshake computation
+            if (CoreState.cycleCount % 10 === 0) {
+                generateCryptoHandshake();
+            }
+
+            // Every 20 ticks: Update visual metrics
+            if (CoreState.cycleCount % 20 === 0) {
+                updateMetrics();
+            }
+
+            // Recursively call for continuous background operation
+            setTimeout(MainCoreLoop, 50);
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = () => {
+            // Setup DOM additions not defined statically
+            DOM.aiResponseContainer = document.getElementById('ai-response-container');
+            
+            // Start the main looping engine
+            MainCoreLoop();
+            
+            // Run an initial speed check
+            runSpeedTest();
+
+            // Initial logs
+            Utils.appendLog(DOM.ioTerminal, `<span class="log-time">[${Utils.getTimeString()}]</span><span class="text-yellow-500">[SYSTEM]</span> NEURAL OPTIMIZER v9.0.4 BOOT SEQUENCE COMPLETED.`, CoreState.ioLogs, CoreState.maxLogs);
+            Utils.appendLog(DOM.ioTerminal, `<span class="log-time">[${Utils.getTimeString()}]</span><span class="text-yellow-500">[SYSTEM]</span> INITIATING 50 NETWORK THREADS...`, CoreState.ioLogs, CoreState.maxLogs);
+        };
+
+    </script>
+</body>
+</html>
